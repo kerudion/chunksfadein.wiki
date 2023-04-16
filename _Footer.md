@@ -1,0 +1,1 @@
+[Installation](https://github.com/kerudion/chunksfadein/wiki/Installation)
