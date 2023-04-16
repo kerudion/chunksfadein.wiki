@@ -1,1 +1,1 @@
-[Installation](https://github.com/kerudion/chunksfadein/wiki/Installation)
+[Installation](https://github.com/kerudion/chunksfadein/wiki/Installation) | [Configuration](https://github.com/kerudion/chunksfadein/wiki/Configuration-screen)
