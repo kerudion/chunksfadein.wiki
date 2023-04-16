@@ -1,6 +1,8 @@
 ## Overview
 ><img src="https://user-images.githubusercontent.com/119808157/232290017-fdcacc7b-1172-48eb-99e4-9fb38e43f3f9.jpg" width="40%"><br>1. Controls if the mod is enabled.<br>2. Controls if you'll be notified about mod updates when entering the game.<br>3. Shows or hides this <img align="center" height="30" alt="Screenshot 2023-04-16 at 12 00 39" src="https://user-images.githubusercontent.com/119808157/232288203-7873648f-0c03-49e0-9a12-8601e59ea319.png"> button in "Options" which will open mod configuration menu.<br>4. Enables or disabled chunk fading (more details in "Fading" section)<br>5. Changes type of fading animation (more details in "Fading" section)<br>6. Changes fade animation time (measured in seconds, approximately)<br>7. Enables or disables chunk motion animation (more details in "Motion" section)<br>8. Changes motion animation curve (more details in "Motion" section)<br>9. Changes Y coordinate, from which chunk will move up until animation stops.<br>10. Allows or disallows for chunks to animate near you (more details in "Motion" section)<br>11. Changes motion animation time (measured in seconds, approximately)<br>12, 13, 14. Resets slider to the left to default value.<br>15. Closes configuration menu.
 
+**Important note: GIFs may need time to load!**
+
 ## Fading
 Fading animation will make chunks appear(fade) in a smooth manner. Currently, there are two types of fading:
 * Full <br><img src="https://user-images.githubusercontent.com/119808157/232290292-2f434282-b44c-48d4-958e-41b79fad7b48.gif" width="40%">
