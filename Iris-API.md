@@ -87,7 +87,7 @@ They are injected **only in shadow, gbuffers_terrain and gbuffers_water** progra
 
 ### Vertex
 #### `vec3 cfi_calculateDisplacement()`
-Calculates displacement (see [`cfi_calculateDisplacement(vec3 localPos)`](vec3-cfi_calculateDisplacementvec3-localPos) below) with the default local position provided by Sodium.
+Calculates displacement (see [`cfi_calculateDisplacement(vec3 localPos)`](#vec3-cfi_calculateDisplacementvec3-localPos) below) with the default local position provided by Sodium.
 
 Example:
 ```glsl
