@@ -1,4 +1,4 @@
-## Welcome to the Chunks Fade In wiki
+## Welcome to the Chunks Fade In wiki!
 Here you can find useful information for understanding how to install the mod, use configuration screen, and maybe more in future!
 
 - [Installation](https://github.com/kerudion/chunksfadein/wiki/Installation)
