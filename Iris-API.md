@@ -163,7 +163,7 @@ Example:
 ```glsl
 void main() {
     gl_Position = ftransform();
-    gl_Position -= cfi_calculateCurvature(gl_Position);
+    gl_Position += cfi_calculateCurvature(gl_Position);
 }
 ```
 
@@ -173,7 +173,7 @@ void main() {
 ```glsl
 vec3 cfi_calculateCurvature(vec3 globalPos) {
 #ifdef CFI_CURVATURE
-    return dot(globalPos, globalPos) / CFI_CURVATURE;
+    return vec3(0.0, -dot(globalPos, globalPos) / CFI_CURVATURE, 0.0);
 #else
     return vec3(0.0);
 #endif
