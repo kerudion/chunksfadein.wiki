@@ -49,6 +49,7 @@ Disables:
 Leaves **ONLY**:
 - [Vertex in](#vertex-in)
 - [cfi_calculateCurvature](#vec3-cfi_calculateCurvaturevec3-globalPos)
+- [cfi_calculateDisplacement](#vec3-cfi_calculateDisplacement)
 - [cfi_calculateDisplacement](#vec3-cfi_calculateDisplacementvec3-localPos)
 - [cfi_getFadeData](#vec4-cfi_getFadeData)
 
@@ -86,7 +87,7 @@ They are injected **only in shadow, gbuffers_terrain and gbuffers_water** progra
 
 ### Vertex
 #### `vec3 cfi_calculateDisplacement()`
-Calculates displacement (see (cfi_calculateDisplacement(vec3 localPos))[vec3-cfi_calculateDisplacementvec3-localPos] below) with the default local position provided by Sodium.
+Calculates displacement (see [`cfi_calculateDisplacement(vec3 localPos)`](vec3-cfi_calculateDisplacementvec3-localPos) below) with the default local position provided by Sodium.
 
 Example:
 ```glsl
