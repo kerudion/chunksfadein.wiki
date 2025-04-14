@@ -9,9 +9,9 @@ If your shader is complex, the automatically injected [fragment modifier](#fragm
 void main() {
     // ...
 
-    // Disables automatic injecting of the "fragment modifier"
+    // Disables automatic injection of the "fragment modifier"
 #define CHUNKS_FADE_IN_NO_FRAG_MOD_INJECT
-    // Defined when fade is enabled
+    // Defined when fade is enabled and only if in supported programs (shadow, gbuffers_terrain, gbuffers_water)
 #ifdef CFI_FADE
     // Uses default fog color and mixes it based on fade progress
     base_color.rgb = cfi_applyFogFade(base_color.rgb);
@@ -55,7 +55,7 @@ Leaves **ONLY**:
 <br>
 
 ## Injected defines
-These are injected always (if the mod is enabled, of course).
+These are injected always, only into **shadow, gbuffers_terrain and gbuffers_water** programs (if the mod is enabled, of course).
 ```glsl
 #define CHUNKS_FADE_IN_ENABLED
 
@@ -82,17 +82,16 @@ These are injected always (if the mod is enabled, of course).
 <br>
 
 ## API functions
-They are injected **ALWAYS** if the source code contains `"cfi_"`. However, the API will work correctly **ONLY in terrain, shadow and water** programs, because it relies on data derived directly from chunks. So, please, make sure that you don't use it in other programs (like entity, particles, clouds, weather, etc) to not introduce any unexpected bugs.
+They are injected **only in shadow, gbuffers_terrain and gbuffers_water** programs if the source code contains `"cfi_"`.
 
 ### Vertex
-#### `vec3 cfi_calculateCurvature(vec3 globalPos)`
-Calculates world curvature. `globalPos` must be the position relative to the camera.
+#### `vec3 cfi_calculateDisplacement()`
+Calculates displacement (see (cfi_calculateDisplacement(vec3 localPos))[vec3-cfi_calculateDisplacementvec3-localPos] below) with the default local position provided by Sodium.
 
 Example:
 ```glsl
 void main() {
-    gl_Position = ftransform();
-    gl_Position -= cfi_calculateCurvature(gl_Position);
+    gl_Position += cfi_calculateDisplacement();
 }
 ```
 
@@ -100,12 +99,8 @@ void main() {
 <summary>Source</summary>
 
 ```glsl
-vec3 cfi_calculateCurvature(vec3 globalPos) {
-#ifdef CFI_CURVATURE
-    return dot(globalPos, globalPos) / CFI_CURVATURE;
-#else
-    return vec3(0.0);
-#endif
+vec3 cfi_calculateDisplacement() {
+    return cfi_calculateDisplacement(_vert_position);
 }
 ```
 </details>
@@ -113,14 +108,10 @@ vec3 cfi_calculateCurvature(vec3 globalPos) {
 #### `vec3 cfi_calculateDisplacement(vec3 localPos)`
 Calculates displacement. `localPos` must be a local position in the chunk. `localPos` is used by "DISPLACEMENT" (for calculating a random seed) and by "SCALE" (for scaling) animation types.
 
-Example (for Photon Shaders):
+Example:
 ```glsl
 void main() {
-    ...
-    vec3 pos = transform(gl_ModelViewMatrix, gl_Vertex.xyz);
-    pos = view_to_scene_space(pos);
-    pos += cfi_calculateDisplacement(pos);
-    ...
+    gl_Position += cfi_calculateDisplacement(localPos);
 }
 ```
 
@@ -157,6 +148,31 @@ vec3 cfi_calculateDisplacement(vec3 localPos) {
 #endif
 
     return localPos - originalPos;
+#else
+    return vec3(0.0);
+#endif
+}
+```
+</details>
+
+#### `vec3 cfi_calculateCurvature(vec3 globalPos)`
+Calculates world curvature. `globalPos` must be the position relative to the camera.
+
+Example:
+```glsl
+void main() {
+    gl_Position = ftransform();
+    gl_Position -= cfi_calculateCurvature(gl_Position);
+}
+```
+
+<details>
+<summary>Source</summary>
+
+```glsl
+vec3 cfi_calculateCurvature(vec3 globalPos) {
+#ifdef CFI_CURVATURE
+    return dot(globalPos, globalPos) / CFI_CURVATURE;
 #else
     return vec3(0.0);
 #endif
