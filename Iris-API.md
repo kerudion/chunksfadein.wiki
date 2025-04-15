@@ -341,7 +341,7 @@ out float cfi_RefFactor;
 #endif
 
 #if CFI_FADE == CFI_FADE_VERTEX
-out float cfi_RefFactor;
+flat out float cfi_RefFactor;
 #endif
 #endif
 ```
@@ -360,7 +360,7 @@ in float cfi_RefFactor;
 #endif
 
 #if CFI_FADE == CFI_FADE_VERTEX
-in float cfi_RefFactor;
+flat in float cfi_RefFactor;
 #endif
 #endif
 ```
