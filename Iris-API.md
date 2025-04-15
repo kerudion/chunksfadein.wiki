@@ -416,7 +416,7 @@ void _vert_init() {
     _vert_position += cfi_calculateDisplacement(_vert_position);
 
 #if defined(CFI_CURVATURE) &&!defined(CHUNKS_FADE_IN_NO_CURVATURE)
-    _vert_position -= cfi_calculateCurvature(position);
+    _vert_position += cfi_calculateCurvature(position);
 #endif
 #endif
 }
