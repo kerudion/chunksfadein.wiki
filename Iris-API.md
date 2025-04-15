@@ -28,6 +28,9 @@ void main() {
 ## Usable defines
 Place these `#define ...` somewhere in your shader source. **They affect only a single program.**
 
+#### `CHUNKS_FADE_IN_FORCE_DEFINES`
+Forces the injection of [config defines](#injected-defines) in any program.
+
 #### `CHUNKS_FADE_IN_NO_MOD_INJECT`
 Disables:
 - [Vert init modifier](#vert-init-modifier)
@@ -56,7 +59,7 @@ Leaves **ONLY**:
 <br>
 
 ## Injected defines
-These are injected always, only into **shadow, gbuffers_terrain and gbuffers_water** programs (if the mod is enabled, of course).
+These are injected always, only into **shadow, gbuffers_terrain and gbuffers_water programs, unless forced by `CHUNKS_FADE_IN_FORCE_DEFINES`**.
 ```glsl
 #define CHUNKS_FADE_IN_ENABLED
 
