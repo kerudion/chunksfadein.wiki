@@ -51,6 +51,7 @@ Disables:
 #### `CHUNKS_FADE_IN_NO_INJECT`
 Leaves **ONLY**:
 - [Vertex in](#vertex-in)
+- [cfi_calculateCurvature](#vec3-cfi_calculateCurvature)
 - [cfi_calculateCurvature](#vec3-cfi_calculateCurvaturevec3-globalPos)
 - [cfi_calculateDisplacement](#vec3-cfi_calculateDisplacement)
 - [cfi_calculateDisplacement](#vec3-cfi_calculateDisplacementvec3-localPos)
