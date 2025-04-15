@@ -156,6 +156,26 @@ vec3 cfi_calculateDisplacement(vec3 localPos) {
 ```
 </details>
 
+#### `vec3 cfi_calculateCurvature()`
+Calculates displacement (see [`cfi_calculateCurvature(vec3 globalPos)`](#vec3-cfi_calculateCurvaturevec3-globalPos) below) with the default global position provided by Sodium.
+
+Example:
+```glsl
+void main() {
+    gl_Position += cfi_calculateCurvature();
+}
+```
+
+<details>
+<summary>Source</summary>
+
+```glsl
+vec3 cfi_calculateCurvature() {
+    return cfi_calculateCurvature(getVertexPosition().xyz);
+}
+```
+</details>
+
 #### `vec3 cfi_calculateCurvature(vec3 globalPos)`
 Calculates world curvature. `globalPos` must be the position relative to the camera.
 
