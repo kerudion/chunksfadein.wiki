@@ -1,27 +1,36 @@
-## What is it for?
-This is an API for shader developers, which allows to change how Chunks Fade In injects into Iris shaders. Added in `v2.0.6`.
+## What is this?
+This is an API for shader developers, which allows to change how Chunks Fade In injects into Iris shaders. Added in `v2.0.6`, Distant Horizons support added in `v3.0.0`.
 
 <br>
 
-## The most common use case
-If your shader is complex, the automatically injected [fragment modifier](#fragment-modifier) for fading can be incorrect. To fix this, you need to add the following (for example, for Photon shaders):
-```glsl
-void main() {
-    // ...
+## Implementing support (if it doesn't work as is)
+The automatically injected [fragment modifier](#fragment-modifier) for fading can be incorrect. Since `v3.0.0` fading is done by sampling sky (also this sky buffer has DH terrain if it's installed) instead of how it was before - just with the fog color. So, if your sky is rendered not in `gbuffers_skybasic`, it will break.
 
-    // Disables automatic injection of the "fragment modifier"
-#define CHUNKS_FADE_IN_NO_FRAG_MOD_INJECT
-    // Defined when fade is enabled and only if in supported programs (shadow, gbuffers_terrain, gbuffers_water)
-#ifdef CFI_FADE
-    // Uses default fog color and mixes it based on fade progress
-    base_color.rgb = cfi_applyFogFade(base_color.rgb);
-    // If you have a better color (for example, the sky color) that will make the fading more seamless, you can use it like so:
-    // base_color.rgb = cfi_applyFade(myColor, base_color.rgb);
-#endif
+<a id="skyLod"></a>
+The "skyLod" buffer is sampleable via [vec3 cfi_sampleSkyLodTexture()](#vec3-cfi_sampleskylodtexture) in `gbuffers_skybasic`, `gbuffers_skytextured`, `dh_terrain` and `dh_water`, but only if fade is enabled. It's lifecycle is:
+- Blits right after MC sky pass – `gbuffers_skybasic` and `gbuffers_skytextured`.
+- Usable in `dh_terrain` and `dh_water`, will contain what your sky pass outputted.
+- Blits right after DH LOD pass – `dh_terrain` and `dh_water`.
+- Usable in `gbuffers_terrain` and `gbuffers_water`, will contain both sky and LODs.
 
-    // ... (packing logic)
-}
-```
+Most useful functions (only for fragment shader):
+- [vec3 cfi_applyFade(vec3 fullyUnfaded, vec3 fullyFaded)](#vec3-cfi_applyfadevec3-fullyunfaded-vec3-fullyfaded) - just applies a `mix(fullyUnfaded, fullyFaded, cfi_calculateFade())`.
+- [float cfi_calculateFade()](#float-cfi_calculatefade) - returns current fade factor (progress), where 0.0 is fully unfaded and 1.0 is fully faded.
+- [bool cfi_dhLodIsMasked()](#bool-cfi_dhlodismasked) - returns true if the LOD pixel is inside a loaded, rendered and fully faded chunk.
+
+The way you implement all of this is not important, but here are some ideas:
+- *(if you support DH)* In `dh_terrain` and `dh_water`:
+  - Calculate your sky color and fade it with LOD color. Also store the LOD color in a buffer (you can use skyLod buffer).
+  - OR
+  - Do not fade here, instead fade later in a deferred pass by sampling the fade factor. Just store the LOD color and fade factor (for example as alpha) in a buffer (you can use skyLod buffer).
+- In `gbuffers_terrain` and `gbuffers_water`:
+  - *(if you support DH)* Sample the LOD color and fade with it. If a LOD has not been drawn, instead fade by calculating sky color.
+  - OR
+  - *(if you support DH)* Sample the LOD color and fade with it. Then output into a buffer (maybe same as for LODs), writing new color and fade factor.
+  - OR
+  - *(if you don't support DH)* Calculate your sky color and fade it with the chunk color.
+  - OR
+  - *(if you don't support DH)* Do not fade here, instead fade later in a deferred pass by sampling the fade factor. Just store the color and fade factor (for example as alpha) in a buffer.
 
 <br>
 
@@ -87,235 +96,119 @@ These are injected always, only into **shadow, gbuffers_terrain and gbuffers_wat
 <br>
 
 ## API functions
-They are injected **only in shadow, gbuffers_terrain and gbuffers_water** programs if the source code contains `"cfi_"`.
+They are injected **only in gbuffers_terrain, gbuffers_water, shadow, dh_terrain, dh_water and dh_shadow** programs.
 
 ### Vertex
-#### `vec3 cfi_calculateDisplacement()`
-Calculates displacement (see [`cfi_calculateDisplacement(vec3 localPos)`](#vec3-cfi_calculateDisplacementvec3-localPos) below) with the default local position provided by Sodium.
+#### **DH ONLY** `void cfi_initOutVars()` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L483-L491)
+Initializes all of the internal out variables with default localPos and worldPos.
+
+#### **DH ONLY** `void cfi_initOutVars(vec3 localPos, vec3 worldPos)` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L494-L506)
+`localPos` - position of the vertex in the LOD mesh.
+`worldPos` - position of the vertex in the world, where (0, 0, 0) is the camera.
+
+Initializes all of the internal out variables.
+
+#### `vec3 cfi_calculateDisplacement()` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L178-L186)
+Calculates displacement (see [`cfi_calculateDisplacement(vec3 localPos)`](#vec3-cfi_calculatedisplacementvec3-localpos) below) with the default local position provided by Sodium.
 
 Example:
 ```glsl
-void main() {
-    gl_Position += cfi_calculateDisplacement();
-}
+gl_Position += cfi_calculateDisplacement();
 ```
 
-<details>
-<summary>Source</summary>
-
-```glsl
-vec3 cfi_calculateDisplacement() {
-    return cfi_calculateDisplacement(_vert_position);
-}
-```
-</details>
-
-#### `vec3 cfi_calculateDisplacement(vec3 localPos)`
+#### `vec3 cfi_calculateDisplacement(vec3 localPos)` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L196-L221)
 Calculates displacement. `localPos` must be a local position in the chunk. `localPos` is used by "DISPLACEMENT" (for calculating a random seed) and by "SCALE" (for scaling) animation types.
 
 Example:
 ```glsl
-void main() {
-    gl_Position += cfi_calculateDisplacement(localPos);
-}
+gl_Position += cfi_calculateDisplacement(gl_Vertex);
 ```
 
-<details>
-<summary>Source</summary>
-
-```glsl
-vec3 cfi_calculateDisplacement(vec3 localPos) {
-#ifdef CFI_ANIMATION
-    vec3 originalPos = localPos;
-    localPos = vec3(localPos);
-    vec4 chunkFadeData = cfi_getFadeData();
-
-#if CFI_ANIMATION == CFI_ANIMATION_JAGGED || CFI_ANIMATION == CFI_ANIMATION_DISPLACEMENT
-    float rand = fract(sin(dot(localPos + vec3(_draw_id), vec3(12.9898, 78.233, 132.383))) * 43758.5453);
-    if (rand == 0.0) rand = 0.001;
-#endif
-
-#if CFI_ANIMATION == CFI_ANIMATION_FULL
-    localPos += chunkFadeData.xyz;
-#elif CFI_ANIMATION == CFI_ANIMATION_JAGGED
-    localPos += chunkFadeData.xyz * rand;
-#elif CFI_ANIMATION == CFI_ANIMATION_DISPLACEMENT
-    if (localPos.x != 0.0 && localPos.y != 0.0 && localPos.z != 0.0 && localPos.x != 16.0 && localPos.y != 16.0 && localPos.z != 16.0) {
-        float rand2 = fract(sin(dot(localPos - vec3(_draw_id), vec3(12.9898, 78.233, 132.383))) * 43758.5453);
-        if (rand2 == 0.0) rand2 = 0.001;
-        float rand3 = fract(sin(dot(localPos + vec3(_draw_id * uint(2)), vec3(12.9898, 78.233, 132.383))) * 43758.5453);
-        if (rand3 == 0.0) rand3 = 0.001;
-
-        localPos += vec3(rand - 0.5, rand2 - 0.5, rand3 - 0.5) * vec3(chunkFadeData.y);
-    }
-#elif CFI_ANIMATION == CFI_ANIMATION_SCALE
-    localPos = mix(vec3(8.0), localPos, 1.0 - chunkFadeData.y);
-#endif
-
-    return localPos - originalPos;
-#else
-    return vec3(0.0);
-#endif
-}
-```
-</details>
-
-#### `vec3 cfi_calculateCurvature()`
-Calculates displacement (see [`cfi_calculateCurvature(vec3 globalPos)`](#vec3-cfi_calculateCurvaturevec3-globalPos) below) with the default global position provided by Sodium.
+#### `vec3 cfi_calculateCurvature()` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L135-L143)
+Calculates displacement (see [`cfi_calculateCurvature(vec3 globalPos)`](#vec3-cfi_calculatecurvaturevec3-globalpos) below) with the default global position provided by Sodium.
 
 Example:
 ```glsl
-void main() {
-    gl_Position += cfi_calculateCurvature();
-}
+gl_Position += cfi_calculateCurvature();
 ```
 
-<details>
-<summary>Source</summary>
-
-```glsl
-vec3 cfi_calculateCurvature() {
-    return cfi_calculateCurvature(getVertexPosition().xyz);
-}
-```
-</details>
-
-#### `vec3 cfi_calculateCurvature(vec3 globalPos)`
+#### `vec3 cfi_calculateCurvature(vec3 globalPos)` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L154-L168)
 Calculates world curvature. `globalPos` must be the position relative to the camera.
 
 Example:
 ```glsl
-void main() {
-    gl_Position = ftransform();
-    gl_Position += cfi_calculateCurvature(gl_Position);
-}
+gl_Position += cfi_calculateCurvature(gl_Position);
 ```
 
-<details>
-<summary>Source</summary>
-
-```glsl
-vec3 cfi_calculateCurvature(vec3 globalPos) {
-#ifdef CFI_CURVATURE
-    return vec3(0.0, -dot(globalPos, globalPos) / CFI_CURVATURE, 0.0);
-#else
-    return vec3(0.0);
-#endif
-}
-```
-</details>
-
-#### `vec4 cfi_getFadeData()`
+#### `vec4 cfi_getFadeData()` [🔗](httpshttps://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L230-L238)
 Returns the current offset (x, y, z) and fade factor (w, 0.0 is unfaded, 1.0 is fully faded).
 
 Example:
 ```glsl
-void main() {
-    gl_Position += cfi_getFadeData().xyz;
-}
+gl_Position += cfi_getFadeData().xyz;
 ```
 
-<details>
-<summary>Source</summary>
-
-```glsl
-vec4 cfi_getFadeData() {
-    return cfi_ChunkFadeDatas[_draw_id].fadeData;
-}
-```
-</details>
-
+<br>
 
 ### Fragment
-#### `vec3 cfi_applyFogFade(vec3 fullyFaded)`
-Mixes fog color with `fullyFaded` based on `cfi_applyFade()`.
+#### **DH ONLY** `bool cfi_dhLodIsMasked()` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L417-L425)
+Returns true if the the current LOD pixel is in a chunk that is built, rendered and fully faded. Uses default local and worls positions.
 
 Example:
 ```glsl
-void main() {
-    gl_FragData[0].rgb = cfi_applyFogFade(gl_FragData[0].rgb);
+if (cfi_dhLodIsMasked()) {
+    discard;
 }
 ```
 
-<details>
-<summary>Source</summary>
+#### **DH ONLY** `bool cfi_dhLodIsMasked(vec3 localPos, vec3 worldPos)` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L428-L440)
+`localPos` - position of the vertex in the LOD mesh.
+`worldPos` - position of the vertex in the world, where (0, 0, 0) is the camera.
 
+Returns true if the the current LOD pixel is in a chunk that is built, rendered and fully faded.
+
+Example:
 ```glsl
-vec3 cfi_applyFogFade(vec3 fullyFaded) {
-#ifdef CFI_FADE
-    return cfi_applyFade(iris_FogColor.rgb, fullyFaded);
-#else
-    return vec3(fullyFaded);
-#endif
+if (cfi_dhLodIsMasked(gl_Position, gl_Vertex)) {
+    discard;
 }
 ```
-</details>
 
-#### `vec3 cfi_applyFade(vec3 fullyUnfaded, vec3 fullyFaded)`
+#### `vec3 cfi_applySkyLodFade(vec3 fullyFaded)` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L39-L53)
+Mixes sky color (and/or DH LOD color) ([read more here](#implementing-support-if-it-doesnt-work-as-is)) with `fullyFaded` based on `cfi_applyFade()`.
+
+Example:
+```glsl
+gl_FragData[0].rgb = cfi_applySkyLodFade(gl_FragData[0].rgb);
+```
+
+#### `vec3 cfi_applyFogFade(vec3 fullyFaded)` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L62-L76)
+Mixes fog color with `fullyFaded` based on `cfi_applyFade()`. This is an outdated method to do fading, please fade with sky with [cfi_applySkyLodFade](#vec3-cfi_applyskylodfadevec3-fullyfaded).
+
+Example:
+```glsl
+gl_FragData[0].rgb = cfi_applyFogFade(gl_FragData[0].rgb);
+```
+
+#### `vec3 cfi_applyFade(vec3 fullyUnfaded, vec3 fullyFaded)` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L85-L99)
 Mixes `fullyUnfaded` and `fullyFaded` based on `cfi_calculateFade()`.
 
 Example:
 ```glsl
-void main() {
-    gl_FragData[0].rgb = cfi_applyFade(vec3(1.0), gl_FragData[0].rgb);
-}
+gl_FragData[0].rgb = cfi_applyFade(vec3(1.0), gl_FragData[0].rgb);
 ```
 
-<details>
-<summary>Source</summary>
+#### `float cfi_calculateFade()` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L108-L125)
 
-```glsl
-vec3 cfi_applyFade(vec3 fullyUnfaded, vec3 fullyFaded) {
-#ifdef CFI_FADE
-    return mix(fullyUnfaded, fullyFaded, cfi_calculateFade());
-#else
-    return vec3(fullyFaded);
-#endif
-}
-```
-</details>
-
-#### `float cfi_calculateFade()`
 Calculates current fade, including all the different fading types.
 
 Example:
 ```glsl
-void main() {
-    gl_FragData[0].rgb = mix(vec3(1.0), gl_FragData[0].rgb, cfi_calculateFade());
-}
+gl_FragData[0].rgb = mix(vec3(1.0), gl_FragData[0].rgb, cfi_calculateFade());
 ```
 
-<details>
-<summary>Source</summary>
-
-```glsl
-float cfi_calculateFade() {
-#ifdef CFI_FADE
-    float fade = 0.0;
-
-#if CFI_FADE == CFI_FADE_FULL
-    fade = cfi_FadeFactor;
-#endif
-#if CFI_FADE == CFI_FADE_LINED
-    fade = cfi_RefFactor <= cfi_FadeFactor ? 1.0 : 0.0;
-#endif
-#if CFI_FADE == CFI_FADE_BLOCK
-    float rand = fract(sin(dot(floor(cfi_BlockSeed), vec3(12.9898, 78.233, 132.383))) * 43758.5453);
-    if (rand == 0.0) rand = 0.001;
-
-    fade = cfi_FadeFactor > rand ? 1.0 : cfi_FadeFactor / rand;
-#endif
-#if CFI_FADE == CFI_FADE_VERTEX
-    fade = cfi_RefFactor;
-#endif
-
-    return fade;
-#else
-    return 1.0;
-#endif
-}
-```
-</details>
+#### `vec3 cfi_sampleSkyLodTexture()` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L21-L30)
+Samples the [skyLod buffer](#skyLod).
 
 <br>
 
@@ -368,67 +261,14 @@ flat in float cfi_RefFactor;
 <br>
 
 ## Injected code
-*Macros and API are used for illustration purposes.*
-
-You can see their source directly in [FadeShader.java](https://github.com/kerudion/chunksfadein/blob/1.21.4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java).
+You can see their source directly in [FadeShader.java](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java).
 
 ### Vertex
-#### Out vars initializer
-```glsl
-// _vert_init is a function added by Sodium
-void _vert_init() {
-    // ...
+#### Out vars initializer [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L283-L291)
+This piece of code initializes output variables.
 
-#if defined(CHUNKS_FADE_IN_ENABLED) && !defined(CHUNKS_FADE_IN_NO_INJECT)
-    vec3 position = getVertexPosition().xyz;
+#### Vert init modifier [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L317-L333)
+This piece of code applies displacement and curvature.
 
-#if defined(CFI_ANIMATION) || defined(CFI_FADE)
-    vec4 chunkFadeData = cfi_ChunkFadeDatas[_draw_id].fadeData;
-#if CFI_ANIMATION == CFI_ANIMATION_JAGGED || CFI_ANIMATION == CFI_ANIMATION_DISPLACEMENT || CFI_FADE == CFI_FADE_VERTEX
-    float rand = fract(sin(dot(_vert_position + vec3(_draw_id), vec3(12.9898, 78.233, 132.383))) * 43758.5453);
-    if (rand == 0.0) rand = 0.001;
-#endif
-#endif
-
-#ifdef CFI_FADE
-    cfi_FadeFactor = chunkFadeData.w;
-#if CFI_FADE == CFI_FADE_BLOCK
-    cfi_BlockSeed = _vert_position + vec3(_draw_id);
-#endif
-#if CFI_FADE == CFI_FADE_VERTEX
-    cfi_RefFactor = cfi_FadeFactor > rand ? 1.0 : cfi_FadeFactor / rand;
-#endif
-#if CFI_FADE == CFI_FADE_LINED
-    cfi_RefFactor = _vert_position.y / 16.0;
-#endif
-#endif
-#endif
-}
-```
-
-#### Vert init modifier
-```glsl
-// _vert_init is a function added by Sodium
-void _vert_init() {
-    // ... (here goes the "out vars initializer")
-
-#if defined(CHUNKS_FADE_IN_ENABLED) && !defined(CHUNKS_FADE_IN_NO_INJECT) && !defined(CHUNKS_FADE_IN_NO_VERT_MOD_INJECT) && !defined(CHUNKS_FADE_IN_NO_MOD_INJECT)
-    _vert_position += cfi_calculateDisplacement(_vert_position);
-
-#if defined(CFI_CURVATURE) &&!defined(CHUNKS_FADE_IN_NO_CURVATURE)
-    _vert_position += cfi_calculateCurvature(position);
-#endif
-#endif
-}
-```
-
-#### Fragment modifier
-```glsl
-layout (location = 0) out vec4 outColor; // takes the name of the first out color
-
-void main() {
-    // ...
-
-    outColor.rgb = cfi_applyFogFade(outColor.rgb);
-}
-```
+#### Fragment modifier [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L335-L337)
+This piece of code takes the first output color, and adds fading with sky only if it's `vec3` or `float` (in shadows).
