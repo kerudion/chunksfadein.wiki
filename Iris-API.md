@@ -99,11 +99,11 @@ These are injected always, only into **shadow, gbuffers_terrain and gbuffers_wat
 They are injected **only in gbuffers_terrain, gbuffers_water, shadow, dh_terrain, dh_water and dh_shadow** programs.
 
 ### Vertex
-#### **DH ONLY** `void cfi_initOutVars()` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L483-L491)
+#### (DH) `void cfi_initOutVars()` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L483-L491)
 Initializes all of the internal out variables with default localPos and worldPos.
 
-#### **DH ONLY** `void cfi_initOutVars(vec3 localPos, vec3 worldPos)` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L494-L506)
-`localPos` - position of the vertex in the LOD mesh.
+#### (DH) `void cfi_initOutVars(vec3 localPos, vec3 worldPos)` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L494-L506)
+`localPos` - position of the vertex in the LOD mesh.\
 `worldPos` - position of the vertex in the world, where (0, 0, 0) is the camera.
 
 Initializes all of the internal out variables.
@@ -151,7 +151,7 @@ gl_Position += cfi_getFadeData().xyz;
 <br>
 
 ### Fragment
-#### **DH ONLY** `bool cfi_dhLodIsMasked()` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L417-L425)
+#### (DH) `bool cfi_dhLodIsMasked()` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L417-L425)
 Returns true if the the current LOD pixel is in a chunk that is built, rendered and fully faded. Uses default local and worls positions.
 
 Example:
@@ -161,8 +161,8 @@ if (cfi_dhLodIsMasked()) {
 }
 ```
 
-#### **DH ONLY** `bool cfi_dhLodIsMasked(vec3 localPos, vec3 worldPos)` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L428-L440)
-`localPos` - position of the vertex in the LOD mesh.
+#### (DH) `bool cfi_dhLodIsMasked(vec3 localPos, vec3 worldPos)` [🔗](https://github.com/kerudion/chunksfadein/blob/634cc693ec801dba5cb818b55b4d1181e9885ca4/common/src/main/java/com/koteinik/chunksfadein/core/FadeShader.java#L428-L440)
+`localPos` - position of the vertex in the LOD mesh.\
 `worldPos` - position of the vertex in the world, where (0, 0, 0) is the camera.
 
 Returns true if the the current LOD pixel is in a chunk that is built, rendered and fully faded.
